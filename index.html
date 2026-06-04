@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trial Sequential Analysis &amp; Information-Size Calculator</title>
+<meta property="og:title" content="Trial Sequential Analysis & Information-Size Calculator">
+<meta property="og:description" content="Required Information Size, diversity-adjusted RIS, and O'Brien-Fleming monitoring boundaries for meta-analysis. Offline, dependency-free.">
+<meta property="og:type" content="website">
+<style>
+  :root{
+    --c-ink:#1a1a1a; --c-ink-2:#555a5f; --c-annot:#7a8086; --c-grid:#e7e9ec;
+    --c-axis:#c2c6cb; --c-null:#9aa0a6; --c-verdict-warn:#E69F00;
+    --cat-1:#0072B2; --c-against:#D55E00; --cat-3:#009E73; --cat-4:#CC79A7; --cat-5:#56B4E9;
+    --t-font-serif:Georgia,'Times New Roman',serif;
+    --t-font-sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+    --accent:#0072B2; --bg:#fbfbfa; --card:#fff; --line:#e2e4e7; --warn:#9a6a00;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--c-ink);font-family:var(--t-font-sans);line-height:1.5}
+  header{padding:26px 22px 14px;border-bottom:1px solid var(--line);background:var(--card)}
+  h1{margin:0;font-family:var(--t-font-serif);font-size:24px;font-weight:600}
+  .sub{color:var(--c-ink-2);font-size:14px;margin-top:4px;max-width:780px}
+  main{max-width:1100px;margin:0 auto;padding:20px 22px 60px;display:grid;gap:20px;grid-template-columns:1fr}
+  @media(min-width:900px){main{grid-template-columns:360px 1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+  .card h2{margin:0 0 12px;font-size:15px;text-transform:uppercase;letter-spacing:.04em;color:var(--c-ink-2)}
+  label{display:block;font-size:13px;color:var(--c-ink-2);margin:10px 0 3px}
+  input,select{width:100%;padding:8px 9px;border:1px solid var(--line);border-radius:7px;font-size:14px;font-family:inherit;background:#fff}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .hint{font-size:12px;color:var(--c-annot);margin-top:4px}
+  .big{font-size:30px;font-family:var(--t-font-serif);font-weight:600}
+  .kpi{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:6px 0 4px}
+  .kpi .box{border:1px solid var(--line);border-radius:9px;padding:12px}
+  .kpi .lab{font-size:12px;color:var(--c-annot);text-transform:uppercase;letter-spacing:.03em}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+  th,td{text-align:right;padding:6px 7px;border-bottom:1px solid var(--line)}
+  th:first-child,td:first-child{text-align:left}
+  thead th{font-size:11px;text-transform:uppercase;color:var(--c-annot);border-bottom:1.5px solid var(--c-axis)}
+  button{background:var(--accent);color:#fff;border:0;border-radius:7px;padding:10px 14px;font-size:14px;cursor:pointer;font-family:inherit;margin-top:14px;width:100%}
+  button.sec{background:#eef2f6;color:var(--c-ink);margin-top:8px}
+  .verdict{padding:11px 12px;border-radius:8px;font-size:14px;margin-top:12px;font-weight:600}
+  .verdict.cross{background:#e9f6ee;border:1px solid #b9e3c8;color:#1c7a3e}
+  .verdict.nocross{background:#fff8ea;border:1px solid #f0e0b8;color:var(--warn)}
+  svg{width:100%;height:auto;display:block}
+  .prov{font-size:12px;color:var(--c-annot);margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+  code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:12px}
+  .note{font-size:12px;color:var(--c-annot);margin-top:8px}
+  footer{max-width:1100px;margin:0 auto;padding:0 22px 40px;color:var(--c-annot);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Trial Sequential Analysis &amp; Information-Size Calculator</h1>
+  <div class="sub">Estimate the Required Information Size (RIS) for a cumulative meta-analysis, inflate it for heterogeneity (diversity), and draw the O'Brien-Fleming alpha-spending boundary. Offline, dependency-free — your numbers never leave the page.</div>
+</header>
+<main>
+  <section class="card">
+    <h2>Design</h2>
+    <label for="otype">Outcome type</label>
+    <select id="otype">
+      <option value="binary">Binary (two proportions)</option>
+      <option value="cont">Continuous (mean difference)</option>
+    </select>
+
+    <div id="binFields">
+      <div class="row">
+        <div><label for="pc">Control risk p<sub>c</sub></label><input id="pc" type="number" step="any" value="0.20"></div>
+        <div><label for="pe">Intervention risk p<sub>e</sub></label><input id="pe" type="number" step="any" value="0.15"></div>
+      </div>
+      <div class="hint">Anticipated event proportions in each arm (relative risk reduction = 1 − p<sub>e</sub>/p<sub>c</sub>).</div>
+    </div>
+    <div id="contFields" style="display:none">
+      <div class="row">
+        <div><label for="sd">Common SD (σ)</label><input id="sd" type="number" step="any" value="1"></div>
+        <div><label for="delta">MCID (Δ)</label><input id="delta" type="number" step="any" value="0.5"></div>
+      </div>
+    </div>
+
+    <div class="row">
+      <div><label for="alpha">Two-sided α</label>
+        <select id="alpha"><option value="0.05">0.05</option><option value="0.01">0.01</option><option value="0.10">0.10</option></select></div>
+      <div><label for="power">Power (1−β)</label>
+        <select id="power"><option value="0.80">80%</option><option value="0.90">90%</option><option value="0.95">95%</option></select></div>
+    </div>
+    <label for="d2">Diversity D² (heterogeneity) — proportion 0–1</label>
+    <input id="d2" type="number" step="any" min="0" max="0.99" value="0.25">
+    <div class="hint">TSA inflates RIS by <code>1/(1−D²)</code>. D² is <i>diversity</i>, not I²; enter I² only as a rough proxy.</div>
+
+    <h2 style="margin-top:20px">Monitoring (optional)</h2>
+    <div class="row">
+      <div><label for="accrued">Accrued information</label><input id="accrued" type="number" step="any" value="900"></div>
+      <div><label for="obsz">Observed |z|</label><input id="obsz" type="number" step="any" value="2.5"></div>
+    </div>
+    <div class="hint">Patients (or events) accumulated so far and the pooled test statistic.</div>
+
+    <button id="run">Compute</button>
+    <button id="ex" class="sec">Load example</button>
+
+    <div class="prov">
+      <b>Provenance.</b> OBF boundary <code>z_k = z_{1−α/2}/√t_k</code>. Diversity factor
+      <code>1/(1−D²)</code>. Two-proportion RIS uses
+      <code>(z_α+z_β)²·[p_c(1−p_c)+p_e(1−p_e)]/(p_c−p_e)²</code> per arm.
+      Futility is <b>non-binding</b>.
+    </div>
+  </section>
+
+  <section>
+    <div class="card">
+      <h2>Required information size</h2>
+      <div class="kpi">
+        <div class="box"><div class="lab">RIS (α, power)</div><div class="big" id="ris">—</div><div class="hint">total participants</div></div>
+        <div class="box"><div class="lab">Heterogeneity-adjusted</div><div class="big" id="risadj">—</div><div class="hint" id="affac">×1/(1−D²)</div></div>
+      </div>
+      <div class="verdict" id="verdict">Enter a design and press Compute.</div>
+      <div class="note" id="vnote"></div>
+    </div>
+
+    <div class="card" style="margin-top:20px">
+      <h2>O'Brien-Fleming boundary</h2>
+      <svg id="curve" aria-label="O'Brien-Fleming monitoring boundary"></svg>
+    </div>
+
+    <div class="card" style="margin-top:20px">
+      <h2>Boundary &amp; alpha-spending table</h2>
+      <table id="tbl"><thead><tr><th>Info fraction t</th><th>OBF z-boundary</th><th>α spent (OBF)</th><th>α spent (Pocock)</th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+</main>
+<footer>
+  Trial Sequential Analysis &amp; Information-Size Calculator · single-file, offline · curve by the e156 chart-kit ·
+  MIT licensed. A planning and monitoring aid — confirm against a formal TSA package before acting on a boundary.
+</footer>
+
+<script src="chartkit.js"></script>
+<script src="engine.js"></script>
+<script>
+(function(){
+  var T = window.TSAEngine, $ = function(id){return document.getElementById(id);};
+  function fmt0(v){ return v==null||!isFinite(v)?'—':Math.round(v).toLocaleString(); }
+  function fmt(v,d){ return v==null||!isFinite(v)?'—':v.toFixed(d==null?3:d); }
+
+  $('otype').addEventListener('change', function(){
+    var b=this.value==='binary'; $('binFields').style.display=b?'':'none'; $('contFields').style.display=b?'none':'';
+  });
+
+  function compute(){
+    var alpha=parseFloat($('alpha').value), power=parseFloat($('power').value);
+    var d2=parseFloat($('d2').value); if(!isFinite(d2)||d2<0) d2=0;
+    var ris;
+    if($('otype').value==='binary'){
+      ris=T.risBinary(parseFloat($('pc').value), parseFloat($('pe').value), alpha, power, true);
+    } else {
+      ris=T.risContinuous(parseFloat($('sd').value), parseFloat($('delta').value), alpha, power, true);
+    }
+    var af=T.adjustmentFactor(d2);
+    var risAdj=ris.ris*af;
+    $('ris').textContent=fmt0(ris.ris);
+    $('risadj').textContent=isFinite(risAdj)?fmt0(risAdj):'∞';
+    $('affac').textContent='×'+(isFinite(af)?af.toFixed(2):'∞')+'  (D²='+d2.toFixed(2)+')';
+
+    // monitoring verdict
+    var accrued=parseFloat($('accrued').value), obsz=parseFloat($('obsz').value);
+    var v=$('verdict'), note=$('vnote');
+    if(isFinite(accrued)&&isFinite(obsz)&&isFinite(risAdj)){
+      var m=T.monitor(accrued, risAdj, obsz, alpha, true);
+      v.className='verdict '+(m.crossed?'cross':'nocross');
+      v.textContent=(m.crossed?'Boundary CROSSED':'Boundary not crossed')+
+        ' — at t='+m.infoFraction.toFixed(3)+', OBF boundary z='+m.boundary.toFixed(3)+', observed |z|='+m.observedZ.toFixed(2)+'.';
+      note.textContent=m.crossed
+        ? 'The cumulative evidence has crossed the benefit/harm boundary at this information fraction — a firmer conclusion than the naive p-value. '+m.note
+        : 'Insufficient information accrued to cross the boundary; the result is not yet conclusive even if the naive p<α. '+m.note;
+    } else { v.className='verdict'; v.textContent='RIS computed. Add accrued information and observed |z| to monitor.'; note.textContent=''; }
+
+    // boundary table + curve
+    var rows=T.boundaryTable(alpha, true);
+    var tb=$('tbl').querySelector('tbody'); tb.innerHTML='';
+    rows.forEach(function(r){ var tr=document.createElement('tr');
+      tr.innerHTML='<td>'+r.t.toFixed(2)+'</td><td>'+r.obfZ.toFixed(3)+'</td><td>'+r.obfAlphaSpent.toFixed(4)+'</td><td>'+r.pocockAlphaSpent.toFixed(4)+'</td>'; tb.appendChild(tr); });
+    drawCurve(alpha, accrued, risAdj, obsz);
+  }
+
+  function drawCurve(alpha, accrued, risAdj, obsz){
+    var pts=[], neg=[];
+    for(var t=0.05;t<=1.0001;t+=0.025){ var z=T.obfBoundary(t,alpha,true); pts.push({x:t,y:z}); neg.push({x:t,y:-z}); }
+    var z0=T.zAlpha(alpha,true);
+    var series=[{points:pts,label:'upper',color:'var(--cat-1)'},{points:neg,label:'lower',color:'var(--cat-1)'}];
+    var opts={claim:"O'Brien-Fleming monitoring boundary", estimand:'Two-sided z-boundary vs information fraction',
+      xLabel:'Information fraction (accrued / adjusted RIS)', yLabel:'cumulative z',
+      yRef:[{y:z0,label:'conventional z='+z0.toFixed(2)},{y:-z0,label:''},{y:0,label:''}], scatter:[]};
+    if(isFinite(accrued)&&isFinite(risAdj)&&isFinite(obsz)){
+      var tt=Math.min(accrued/risAdj,1);
+      opts.scatter=[{x:tt,y:Math.abs(obsz)}];
+      opts.xMarker={x:tt,label:'now (t='+tt.toFixed(2)+')'};
+    }
+    try{ window.ChartKit.renderCurve($('curve'), series, opts); }catch(e){}
+  }
+
+  $('run').addEventListener('click', compute);
+  $('ex').addEventListener('click', function(){
+    $('otype').value='binary'; $('binFields').style.display=''; $('contFields').style.display='none';
+    $('pc').value='0.20'; $('pe').value='0.15'; $('alpha').value='0.05'; $('power').value='0.80';
+    $('d2').value='0.25'; $('accrued').value='900'; $('obsz').value='2.5'; compute();
+  });
+  compute();
+})();
+</script>
+</body>
+</html>
